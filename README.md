@@ -6,11 +6,15 @@ It discovers graphical applications from `.desktop` entries, uses `gum choose` (
 ## Install
 
 ```bash
-unzip omarchy-startup-apps.zip
+git clone https://github.com/KoffForAll/omarchy-startup-apps.git
 cd omarchy-startup-apps
-chmod +x install.sh
 ./install.sh
 ```
+
+`install.sh` copies the script to `~/.local/bin`, adds a desktop entry for the
+app grid, and appends one login hook to `~/.config/hypr/autostart.lua`. It does
+not overwrite that file — if the hook is already there it is left alone, so the
+installer is safe to re-run.
 
 If `gum` is missing:
 
@@ -40,3 +44,18 @@ omarchy-startup-apps --list
 - It does not modify Omarchy's files under `/usr/share/omarchy`; it adds one line to `~/.config/hypr/autostart.lua`.
 - `gtk-launch` is preferred for launching apps because it respects desktop-entry behavior. If it is unavailable, the script uses a basic `Exec` fallback.
 - To disable automatic launch, remove the `o.launch_on_start("omarchy-startup-apps --launch")` line from `~/.config/hypr/autostart.lua`. Your selected list remains saved.
+
+## Uninstall
+
+```bash
+rm ~/.local/bin/omarchy-startup-apps
+rm ~/.local/share/applications/omarchy-startup-apps.desktop
+rm -rf ~/.config/omarchy-startup-apps
+```
+
+Then delete the `o.launch_on_start("omarchy-startup-apps --launch")` line from
+`~/.config/hypr/autostart.lua`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
