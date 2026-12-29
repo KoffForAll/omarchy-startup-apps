@@ -1,60 +1,28 @@
 # Omarchy Startup Apps Manager
 
-A small Omarchy-native terminal UI for choosing which installed desktop apps launch at login.
-It discovers graphical applications from `.desktop` entries, uses `gum choose` (so colors come from the active terminal/Omarchy theme), saves selected app IDs, and launches those apps at login through Omarchy's `autostart.lua` helper.
+A small Omarchy-native terminal UI for selecting desktop apps and their workspaces at login. It discovers graphical apps from `.desktop` entries, uses `gum` (colors follow the active terminal theme), and includes a rocket button for the Omarchy bar.
 
 ## Install
 
-```bash
+```sh
 git clone https://github.com/KoffForAll/omarchy-startup-apps.git
 cd omarchy-startup-apps
 ./install.sh
 ```
 
-`install.sh` copies the script to `~/.local/bin`, adds a desktop entry for the
-app grid, and appends one login hook to `~/.config/hypr/autostart.lua`. It does
-not overwrite that file — if the hook is already there it is left alone, so the
-installer is safe to re-run.
-
-If `gum` is missing:
-
-```bash
-sudo pacman -S gum
-./install.sh
-```
+The installer requires `gum`, `omarchy` and a running Omarchy shell. It installs the script, launcher and `koffforall.startup-apps` bar widget and preserves an existing supported login hook. It does not change OmaControl or the existing selection.
 
 ## Use
 
-```bash
-omarchy-startup-apps
-```
+Click the rocket in the bar or run `omarchy-startup-apps`. Select apps with Space and press Enter. Choose a workspace (1–10 or Other for a number up to 99) for each selected app, or Default to leave its placement to the window manager. Escape cancels the entire selection. The new list is saved only when all choices are confirmed; existing workspace choices are preselected on the next visit.
 
-Choose one or more apps in the list, then confirm. Press Escape to cancel without changing the saved list. The saved selections are in `~/.config/omarchy-startup-apps/selected-apps.txt`.
+On login, the launcher registers workspace rules with Hyprland before opening any selected app. This includes Chrome/Chromium installed web apps using their native Wayland application ID instead of the legacy crx_ value. Rules are applied at login and last until Hyprland reloads its configuration. Assigning a workspace does not modify OmaControl or other window-rule configuration. Apps sharing one window class cannot have conflicting assignments; apps without a reliably matching class may need the Default option. Avoid selecting an app for autostart in another manager at the same time.
 
-To see detected applications and their desktop IDs:
+The selection is saved in `~/.config/omarchy-startup-apps/selected-apps.txt` (one desktop ID per line, optionally followed by a tab and workspace number). Older ID-only files are supported. `omarchy-startup-apps --list` lists applications and IDs.
 
-```bash
-omarchy-startup-apps --list
-```
+## Remove
 
-## Notes
-
-- App discovery reads user and system `.desktop` files, excludes hidden and `NoDisplay` entries, and refreshes the list every time the manager opens.
-- The interface inherits the active terminal palette, so it follows theme color changes without a separate theme configuration.
-- It does not modify Omarchy's files under `/usr/share/omarchy`; it adds one line to `~/.config/hypr/autostart.lua`.
-- `gtk-launch` is preferred for launching apps because it respects desktop-entry behavior. If it is unavailable, the script uses a basic `Exec` fallback.
-- To disable automatic launch, remove the `o.launch_on_start("omarchy-startup-apps --launch")` line from `~/.config/hypr/autostart.lua`. Your selected list remains saved.
-
-## Uninstall
-
-```bash
-rm ~/.local/bin/omarchy-startup-apps
-rm ~/.local/share/applications/omarchy-startup-apps.desktop
-rm -rf ~/.config/omarchy-startup-apps
-```
-
-Then delete the `o.launch_on_start("omarchy-startup-apps --launch")` line from
-`~/.config/hypr/autostart.lua`.
+Remove the bar widget with `omarchy plugin remove koffforall.startup-apps`. Delete `~/.local/bin/omarchy-startup-apps` and its desktop launcher from `~/.local/share/applications/`. Remove this manager's startup hook from `~/.config/hypr/autostart.lua` (either the delayed `o.exec_on_start(...)` line or the original `o.launch_on_start(...)` line containing `omarchy-startup-apps --launch`). Keep or remove its selection directory as desired.
 
 ## License
 

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "koffforall.startup-apps",
+  "name": "Startup Apps Manager",
+  "version": "1.0.0",
+  "author": "KoffForAll",
+  "license": "MIT",
+  "description": "Open the login application and workspace selector.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Startup Apps", "description": "Choose apps and workspaces at login", "category": "System", "allowMultiple": false, "defaultSection": "right" }
+}
