@@ -2,6 +2,8 @@
 
 A small Omarchy-native terminal UI for selecting desktop apps and their workspaces at login. It discovers graphical apps from `.desktop` entries, uses `gum` (colors follow the active terminal theme), and includes a rocket button for the Omarchy bar.
 
+![Illustrative terminal preview with demo app names and workspaces](preview.png)
+
 ## Install
 
 ```sh
