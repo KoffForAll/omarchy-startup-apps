@@ -225,6 +225,55 @@ def _check_duplicate_classes(selected_entries, available):
     return True
 
 
+
+SAVE_CHOICE = 'Save and exit'
+CANCEL_CHOICE = 'Cancel'
+
+
+def _workspace_summary_label(app, workspace, duplicate_names):
+    where = f'Workspace {workspace}' if workspace is not None else 'Default workspace'
+    name = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in app['name'])
+    if name in duplicate_names:
+        name += f" [{app['id']}]"
+    return f'{where}: {name}'
+
+
+def review_workspaces(selected_entries, available):
+    """Review apps grouped by workspace; edit just the app chosen."""
+    assigned = dict(selected_entries)
+    names = [available[app_id]['name'] for app_id in assigned]
+    duplicate_names = {name for name in names if names.count(name) > 1}
+    while True:
+        ordered = sorted(assigned, key=lambda app_id: (
+            assigned[app_id] is None, assigned[app_id] or 0,
+            available[app_id]['name'].casefold(), app_id))
+        rows = {_workspace_summary_label(available[app_id], assigned[app_id], duplicate_names): app_id
+                for app_id in ordered}
+        # In case a malicious or unusual display name makes two rows equal,
+        # fall back to unique desktop IDs so no entry can edit the wrong app.
+        if len(rows) != len(ordered):
+            rows = {f"{_workspace_summary_label(available[app_id], assigned[app_id], set())} [{app_id}]": app_id
+                    for app_id in ordered}
+        try:
+            result = subprocess.run(['gum', 'choose', '--height', '16', '--header',
+                'Startup apps by workspace. Select an app to change its workspace, or save.',
+                '--', SAVE_CHOICE, *rows, CANCEL_CHOICE], text=True, stdout=subprocess.PIPE)
+        except OSError as exc:
+            print(f'Could not show summary: {exc}', file=sys.stderr)
+            return None
+        if result.returncode != 0:
+            return None
+        choice = result.stdout.strip()
+        if choice == SAVE_CHOICE:
+            return list(assigned.items())
+        if choice == CANCEL_CHOICE or choice not in rows:
+            return None
+        app_id = rows[choice]
+        ok, workspace = _prompt_workspace(available[app_id], assigned[app_id], available)
+        if not ok:
+            return None
+        assigned[app_id] = workspace
+
 def choose_apps():
     if not shutil.which('gum'):
         print('This Omarchy tool needs gum, the terminal UI tool used by Omarchy.')
@@ -280,12 +329,20 @@ def choose_apps():
     available = {app['id']: app for app in apps}
     selected_entries = []
     for app_id in selected_ids:
+        if app_id in current:
+            selected_entries.append((app_id, current[app_id]))
+            continue
         app = available[app_id]
-        ok, workspace = _prompt_workspace(app, current.get(app_id), available)
+        ok, workspace = _prompt_workspace(app, None, available)
         if not ok:
             print('Cancelled; saved selection was not changed.')
             return 0
         selected_entries.append((app_id, workspace))
+    if selected_entries:
+        selected_entries = review_workspaces(selected_entries, available)
+        if selected_entries is None:
+            print('Cancelled; saved selection was not changed.')
+            return 0
     if not _check_duplicate_classes(selected_entries, available):
         return 1
     try:

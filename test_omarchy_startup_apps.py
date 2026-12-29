@@ -125,7 +125,7 @@ class StartupAppsTests(unittest.TestCase):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('old\n', encoding='utf-8')
         replies = [result(0, ''), result(0, 'Choose apps again\n'),
-                   result(0, 'First  [first]\n'), result(0, '3\n')]
+                   result(0, 'First  [first]\n'), result(0, '3\n'), result(0, APP.SAVE_CHOICE + '\n')]
         with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
              mock.patch.object(APP.subprocess, 'run', side_effect=replies):
@@ -150,16 +150,15 @@ class StartupAppsTests(unittest.TestCase):
 
         def fake_run(args, **kwargs):
             calls.append(args)
-            if args[:2] == ['gum', 'choose'] and '--no-limit' in args:
+            if '--no-limit' in args:
                 return result(0, 'Second  [second]\nFirst  [first]\n')
-            if args[:2] == ['gum', 'choose']:
-                if 'Second' in args[args.index('--header') + 1]:
-                    self.assertIn('--selected', args)
-                    self.assertEqual(args[args.index('--selected') + 1], '4')
-                    return result(0, '4\n')
-                self.assertEqual(args[args.index('--selected') + 1], APP.DEFAULT_WORKSPACE_LABEL)
-                return result(0, '2\n')
-            raise AssertionError(args)
+            if APP.SAVE_CHOICE in args:
+                self.assertIn('Workspace 2: First', args)
+                self.assertIn('Workspace 4: Second', args)
+                self.assertLess(args.index('Workspace 2: First'), args.index('Workspace 4: Second'))
+                return result(0, APP.SAVE_CHOICE + '\n')
+            self.assertIn('First', args[args.index('--header') + 1])
+            return result(0, '2\n')
 
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
@@ -170,6 +169,26 @@ class StartupAppsTests(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         popen.assert_not_called()
 
+    def test_review_can_change_existing_app_and_cancel_without_saving(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t1\nsecond\t4\n', encoding='utf-8')
+        apps = self.make_apps()
+        replies = [result(0, 'First  [first]\nSecond  [second]\n'),
+                   result(0, 'Workspace 4: Second\n'), result(0, '3\n'),
+                   result(0, APP.SAVE_CHOICE + '\n')]
+        with mock.patch.object(APP, 'desktop_files', return_value=apps), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=replies):
+            self.assertEqual(APP.choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t1\nsecond\t3\n')
+        replies = [result(0, 'First  [first]\nSecond  [second]\n'),
+                   result(0, 'Workspace 3: Second\n'), result(0, '5\n'), result(130, '')]
+        with mock.patch.object(APP, 'desktop_files', return_value=apps), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=replies):
+            self.assertEqual(APP.choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t1\nsecond\t3\n')
+
     def test_default_choice_writes_no_workspace_and_other_workspace_supported(self):
         apps = self.make_apps()
         outputs = iter([
@@ -177,6 +196,7 @@ class StartupAppsTests(unittest.TestCase):
             result(0, APP.DEFAULT_WORKSPACE_LABEL + '\n'),
             result(0, APP.OTHER_WORKSPACE_LABEL + '\n'),
             result(0, '73\n'),
+            result(0, APP.SAVE_CHOICE + '\n'),
         ])
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
@@ -194,6 +214,7 @@ class StartupAppsTests(unittest.TestCase):
             result(0, 'First  [first]\nSecond  [second]\n'),
             result(0, '2\n'),
             result(0, '3\n'),
+            result(0, APP.SAVE_CHOICE + '\n'),
         ])
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
@@ -211,6 +232,7 @@ class StartupAppsTests(unittest.TestCase):
             result(0, 'First  [first]\nSecond  [second]\n'),
             result(0, '5\n'),
             result(0, '5\n'),
+            result(0, APP.SAVE_CHOICE + '\n'),
         ])
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
