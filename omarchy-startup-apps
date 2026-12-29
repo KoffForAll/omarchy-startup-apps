@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 HOME = Path.home()
@@ -274,6 +275,39 @@ def review_workspaces(selected_entries, available):
             return None
         assigned[app_id] = workspace
 
+
+def _plain_name(name):
+    return ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in name)
+
+
+def startup_overview(current, apps, width=80, max_lines=8):
+    """Show saved startup assignments, not current live workspace occupancy."""
+    groups = {}
+    for app in apps:
+        if app['id'] in current:
+            groups.setdefault(current[app['id']], []).append(_plain_name(app['name']))
+    lines = []
+    for workspace in sorted(groups, key=lambda n: (n is None, n or 0)):
+        label = f'Workspace {workspace}' if workspace is not None else 'No fixed workspace'
+        lines.extend(textwrap.wrap(f'{label}: ' + ', '.join(groups[workspace]),
+                                   width=max(25, width), subsequent_indent='  '))
+    if len(lines) > max_lines:
+        lines = lines[:max_lines] + ['More saved assignments shown in the app list.']
+    if not groups:
+        lines.append('No startup apps selected yet.')
+    free = ', '.join(str(n) for n in range(1, 11) if n not in groups) or 'none'
+    return '\n'.join(['STARTUP WORKSPACES', *lines,
+                      f'Free for startup (1–10): {free}', '',
+                      'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.'])
+
+
+def startup_app_label(app, current):
+    label = f"{_plain_name(app['name'])}  [{app['id']}]"
+    if app['id'] in current:
+        workspace = current[app['id']]
+        label += f'  — Workspace {workspace}' if workspace is not None else '  — Default workspace'
+    return label
+
 def choose_apps():
     if not shutil.which('gum'):
         print('This Omarchy tool needs gum, the terminal UI tool used by Omarchy.')
@@ -287,9 +321,13 @@ def choose_apps():
     current_entries = load_selected_entries()
     current = {app_id: workspace for app_id, workspace in current_entries}
     # IDs are included so similarly named applications remain distinguishable.
-    labels = [f"{a['name']}  [{a['id']}]" for a in apps]
-    label_to_id = {f"{a['name']}  [{a['id']}]": a['id'] for a in apps}
-    args = ['gum', 'choose', '--no-limit', '--header', 'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.']
+    labels = [startup_app_label(a, current) for a in apps]
+    label_to_id = {label: a['id'] for a, label in zip(apps, labels)}
+    terminal = shutil.get_terminal_size((80, 24))
+    header = startup_overview(current, apps, width=max(30, terminal.columns - 3),
+                              max_lines=max(2, terminal.lines - 15))
+    list_height = max(3, min(12, terminal.lines - len(header.splitlines()) - 5))
+    args = ['gum', 'choose', '--no-limit', '--height', str(list_height), '--header', header]
     for a, label in zip(apps, labels):
         if a['id'] in current:
             args.extend(['--selected', label])

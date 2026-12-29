@@ -142,6 +142,17 @@ class StartupAppsTests(unittest.TestCase):
             self.assertEqual(APP.choose_apps(), 0)
         self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'old\t2\n')
 
+    def test_main_menu_shows_saved_and_free_startup_workspaces(self):
+        apps = self.make_apps()
+        current = {'first': 3, 'second': None, 'missing': 5}
+        overview = APP.startup_overview(current, apps)
+        self.assertIn('Workspace 3: First', overview)
+        self.assertIn('No fixed workspace: Second', overview)
+        self.assertIn('Free for startup (1–10): 1, 2, 4, 5, 6, 7, 8, 9, 10', overview)
+        self.assertEqual(APP.startup_app_label(apps[0], current), 'First  [first]  — Workspace 3')
+        self.assertEqual(APP.startup_app_label(apps[1], current), 'Second  [second]  — Default workspace')
+        self.assertIn('No startup apps selected yet.', APP.startup_overview({}, apps))
+
     def test_selected_order_workspaces_and_existing_preference(self):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('second\t4\n', encoding='utf-8')
@@ -151,7 +162,7 @@ class StartupAppsTests(unittest.TestCase):
         def fake_run(args, **kwargs):
             calls.append(args)
             if '--no-limit' in args:
-                return result(0, 'Second  [second]\nFirst  [first]\n')
+                return result(0, 'Second  [second]  — Workspace 4\nFirst  [first]\n')
             if APP.SAVE_CHOICE in args:
                 self.assertIn('Workspace 2: First', args)
                 self.assertIn('Workspace 4: Second', args)
@@ -173,7 +184,7 @@ class StartupAppsTests(unittest.TestCase):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('first\t1\nsecond\t4\n', encoding='utf-8')
         apps = self.make_apps()
-        replies = [result(0, 'First  [first]\nSecond  [second]\n'),
+        replies = [result(0, 'First  [first]  — Workspace 1\nSecond  [second]  — Workspace 4\n'),
                    result(0, 'Workspace 4: Second\n'), result(0, '3\n'),
                    result(0, APP.SAVE_CHOICE + '\n')]
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
@@ -181,7 +192,7 @@ class StartupAppsTests(unittest.TestCase):
              mock.patch.object(APP.subprocess, 'run', side_effect=replies):
             self.assertEqual(APP.choose_apps(), 0)
         self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t1\nsecond\t3\n')
-        replies = [result(0, 'First  [first]\nSecond  [second]\n'),
+        replies = [result(0, 'First  [first]  — Workspace 1\nSecond  [second]  — Workspace 3\n'),
                    result(0, 'Workspace 3: Second\n'), result(0, '5\n'), result(130, '')]
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
