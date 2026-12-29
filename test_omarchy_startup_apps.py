@@ -153,7 +153,7 @@ class StartupAppsTests(unittest.TestCase):
             if args[:2] == ['gum', 'choose'] and '--no-limit' in args:
                 return result(0, 'Second  [second]\nFirst  [first]\n')
             if args[:2] == ['gum', 'choose']:
-                if 'Second  [second]' in args[args.index('--header') + 1]:
+                if 'Second' in args[args.index('--header') + 1]:
                     self.assertIn('--selected', args)
                     self.assertEqual(args[args.index('--selected') + 1], '4')
                     return result(0, '4\n')

@@ -164,7 +164,7 @@ def write_selected_entries(entries, path=None):
 
 
 def _prompt_workspace(app, existing, apps):
-    header = f"Workspace for {app['name']}  [{app['id']}] (Esc cancels)"
+    header = f"Choose a workspace for {app['name']}. Enter: confirm. Esc: cancel."
     header = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in header)
     options = [DEFAULT_WORKSPACE_LABEL] + [str(number) for number in range(1, 11)]
     if existing is not None and existing not in range(1, 11):
@@ -187,7 +187,7 @@ def _prompt_workspace(app, existing, apps):
         return False, None
     choice = lines[0]
     if choice == OTHER_WORKSPACE_LABEL:
-        args = ['gum', 'input', '--prompt', f"Workspace number (11-99) for {app['id']}: "]
+        args = ['gum', 'input', '--prompt', f"Choose a workspace number (11-99): "]
         try:
             result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
         except OSError as exc:
@@ -240,7 +240,7 @@ def choose_apps():
     # IDs are included so similarly named applications remain distinguishable.
     labels = [f"{a['name']}  [{a['id']}]" for a in apps]
     label_to_id = {f"{a['name']}  [{a['id']}]": a['id'] for a in apps}
-    args = ['gum', 'choose', '--no-limit', '--header', 'Select startup apps (X toggles on Gum 2, Space on older Gum; Enter=next, Esc=cancel)']
+    args = ['gum', 'choose', '--no-limit', '--header', 'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.']
     for a, label in zip(apps, labels):
         if a['id'] in current:
             args.extend(['--selected', label])
@@ -264,7 +264,7 @@ def choose_apps():
         # Enter without toggling anything must not silently erase the saved list.
         try:
             empty = subprocess.run(['gum', 'choose', '--header',
-                'No apps selected. Toggle with X (Gum 2) or Space (older Gum).',
+                'No apps selected. Choose again, clear the list, or cancel.',
                 'Choose apps again', 'Clear all startup apps', 'Cancel'],
                 text=True, stdout=subprocess.PIPE)
         except OSError as exc:
