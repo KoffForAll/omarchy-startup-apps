@@ -108,17 +108,39 @@ class StartupAppsTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         popen.assert_not_called()
 
-    def test_no_selection_clears_list_without_launching(self):
+    def test_no_selection_clears_list_only_after_confirmation(self):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('old\n', encoding='utf-8')
         apps = self.make_apps()
+        replies = [result(0, ''), result(0, 'Clear all startup apps\n')]
         with mock.patch.object(APP, 'desktop_files', return_value=apps), \
              mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
-             mock.patch.object(APP.subprocess, 'run', return_value=result(0, '')), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=replies), \
              mock.patch.object(APP.subprocess, 'Popen') as popen:
             self.assertEqual(APP.choose_apps(), 0)
         self.assertEqual(self.selected_file.read_text(encoding='utf-8'), '')
         popen.assert_not_called()
+
+    def test_no_selection_can_retry_and_pick_workspace(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('old\n', encoding='utf-8')
+        replies = [result(0, ''), result(0, 'Choose apps again\n'),
+                   result(0, 'First  [first]\n'), result(0, '3\n')]
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=replies):
+            self.assertEqual(APP.choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t3\n')
+
+    def test_empty_selection_cancel_keeps_saved_list(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('old\t2\n', encoding='utf-8')
+        replies = [result(0, ''), result(0, 'Cancel\n')]
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=replies):
+            self.assertEqual(APP.choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'old\t2\n')
 
     def test_selected_order_workspaces_and_existing_preference(self):
         self.config_dir.mkdir(parents=True)

@@ -14,7 +14,7 @@ The installer requires `gum`, `omarchy` and a running Omarchy shell. It installs
 
 ## Use
 
-Click the rocket in the bar or run `omarchy-startup-apps`. Select apps with Space and press Enter. Choose a workspace (1–10 or Other for a number up to 99) for each selected app, or Default to leave its placement to the window manager. Escape cancels the entire selection. The new list is saved only when all choices are confirmed; existing workspace choices are preselected on the next visit.
+Click the rocket in the bar or run `omarchy-startup-apps`. Toggle apps with X (Gum 2) or Space (older Gum), then press Enter. The key hint below the list shows the correct toggle key. If nothing is selected, the manager asks whether to select again, explicitly clear all startup apps, or cancel. Choose a workspace (1–10 or Other for a number up to 99) for each selected app, or Default to leave its placement to the window manager. Escape cancels the entire selection. The new list is saved only when all choices are confirmed; existing workspace choices are preselected on the next visit.
 
 On login, the launcher registers workspace rules with Hyprland before opening any selected app. This includes Chrome/Chromium installed web apps using their native Wayland application ID instead of the legacy crx_ value. Rules are applied at login and last until Hyprland reloads its configuration. Assigning a workspace does not modify OmaControl or other window-rule configuration. Apps sharing one window class cannot have conflicting assignments; apps without a reliably matching class may need the Default option. Avoid selecting an app for autostart in another manager at the same time.
 

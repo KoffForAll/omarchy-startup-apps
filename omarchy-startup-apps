@@ -240,24 +240,43 @@ def choose_apps():
     # IDs are included so similarly named applications remain distinguishable.
     labels = [f"{a['name']}  [{a['id']}]" for a in apps]
     label_to_id = {f"{a['name']}  [{a['id']}]": a['id'] for a in apps}
-    args = ['gum', 'choose', '--no-limit', '--header', 'Select apps to launch at login (Space/Enter; Esc cancels)']
+    args = ['gum', 'choose', '--no-limit', '--header', 'Select startup apps (X toggles on Gum 2, Space on older Gum; Enter=next, Esc=cancel)']
     for a, label in zip(apps, labels):
         if a['id'] in current:
             args.extend(['--selected', label])
     args.extend(['--', *labels])
-    try:
-        result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
-    except OSError as exc:
-        print(f'Could not start gum: {exc}')
-        return 1
-    if result.returncode != 0:
+    while True:
+        try:
+            result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
+        except OSError as exc:
+            print(f'Could not start gum: {exc}')
+            return 1
+        if result.returncode != 0:
+            print('Cancelled; saved selection was not changed.')
+            return 0
+        selected_ids = []
+        for line in result.stdout.splitlines():
+            app_id = label_to_id.get(line)
+            if app_id is not None and app_id not in selected_ids:
+                selected_ids.append(app_id)
+        if selected_ids:
+            break
+        # Enter without toggling anything must not silently erase the saved list.
+        try:
+            empty = subprocess.run(['gum', 'choose', '--header',
+                'No apps selected. Toggle with X (Gum 2) or Space (older Gum).',
+                'Choose apps again', 'Clear all startup apps', 'Cancel'],
+                text=True, stdout=subprocess.PIPE)
+        except OSError as exc:
+            print(f'Could not start gum: {exc}', file=sys.stderr)
+            return 1
+        decision = empty.stdout.strip() if empty.returncode == 0 else 'Cancel'
+        if decision == 'Choose apps again':
+            continue
+        if decision == 'Clear all startup apps':
+            break
         print('Cancelled; saved selection was not changed.')
         return 0
-    selected_ids = []
-    for line in result.stdout.splitlines():
-        app_id = label_to_id.get(line)
-        if app_id is not None and app_id not in selected_ids:
-            selected_ids.append(app_id)
     available = {app['id']: app for app in apps}
     selected_entries = []
     for app_id in selected_ids:
