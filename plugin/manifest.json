@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "koffforall.startup-apps",
   "name": "Startup Apps Manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "KoffForAll",
   "license": "MIT",
   "description": "Open the login application and workspace selector.",
