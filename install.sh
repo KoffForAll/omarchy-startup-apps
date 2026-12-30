@@ -30,7 +30,7 @@ Terminal=false
 Categories=Settings;Utility;
 DESKTOP
 mkdir -p "$PLUGIN_DIR/i18n"
-install -m 644 "$SCRIPT_DIR/plugin/manifest.json" "$SCRIPT_DIR/plugin/BarWidget.qml" "$PLUGIN_DIR/"
+install -m 644 "$SCRIPT_DIR/plugin/manifest.json" "$SCRIPT_DIR/plugin/BarWidget.qml" "$SCRIPT_DIR/plugin/LanguageStrings.qml" "$SCRIPT_DIR/plugin/LanguagePreference.qml" "$PLUGIN_DIR/"
 install -m 644 "$SCRIPT_DIR/plugin/i18n/"*.json "$PLUGIN_DIR/i18n/"
 omarchy plugin validate "$PLUGIN_DIR"
 omarchy-shell shell rescanPlugins >/dev/null

@@ -1,1 +1,4 @@
-{"tooltip":"Startup Apps Manager"}
+{
+  "tooltip": "Startup Apps Manager",
+  "languageHint": "Language (right click)"
+}

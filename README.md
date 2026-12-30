@@ -29,3 +29,6 @@ Remove the bar widget with `omarchy plugin remove koffforall.startup-apps`. Dele
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Language
+Right-click the rocket to choose System / Auto, English, Suomi or Deutsch. From a terminal: omarchy-startup-apps --language en (or auto/fi/de). This never changes the saved apps or workspace assignments.

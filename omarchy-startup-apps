@@ -14,6 +14,99 @@ from pathlib import Path
 HOME = Path.home()
 CONFIG_DIR = HOME / '.config' / 'omarchy-startup-apps'
 SELECTED_FILE = CONFIG_DIR / 'selected-apps.txt'
+LANGUAGE_FILE = CONFIG_DIR / 'language'
+LANGUAGE_NAMES = {'auto': 'System / Auto', 'en': 'English', 'fi': 'Suomi', 'de': 'Deutsch'}
+CURRENT_LANGUAGE = 'en'
+FINNISH = {
+    'Default (no override)': 'Oletus (ei omaa työtilaa)',
+    'Other (11-99)': 'Muu (11–99)',
+    'Save and exit': 'Tallenna ja poistu',
+    'Cancel': 'Peruuta',
+    'Choose a workspace for {name}. Enter: confirm. Esc: cancel.': 'Valitse työtila sovellukselle {name}. Enter: vahvista. Esc: peruuta.',
+    'Choose a workspace number (11-99): ': 'Valitse työtilan numero (11–99): ',
+    'Workspace must be a number from 11 to 99.': 'Työtilan numeron on oltava 11–99.',
+    'Unexpected workspace selection.': 'Tuntematon työtilan valinta.',
+    'Workspace {number}': 'Työtila {number}',
+    'Default workspace': 'Oletustyötila',
+    'No fixed workspace': 'Ei kiinteää työtilaa',
+    'Startup apps by workspace. Select an app to change its workspace, or save.': 'Käynnistyvät sovellukset työtiloittain. Valitse sovellus vaihtaaksesi työtilaa tai tallenna.',
+    'More saved assignments shown in the app list.': 'Loput tallennetut sijoitukset näkyvät sovelluslistassa.',
+    'No startup apps selected yet.': 'Ei vielä käynnistyviä sovelluksia.',
+    'none': 'ei yhtään',
+    'STARTUP WORKSPACES': 'KÄYNNISTYKSEN TYÖTILAT',
+    'Free for startup (1–10): {free}': 'Vapaana käynnistykseen (1–10): {free}',
+    'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.': 'Valitse kirjautuessa avattavat sovellukset. X tai välilyönti: valitse/poista. Enter: jatka. Esc: peruuta.',
+    'This Omarchy tool needs gum, the terminal UI tool used by Omarchy.': 'Ohjelma tarvitsee Omarchyn valikkotyökalun (gum).',
+    'Install it with: sudo pacman -S gum': 'Asenna se komennolla: sudo pacman -S gum',
+    'No launchable .desktop applications were found.': 'Käynnistettäviä sovelluksia ei löytynyt.',
+    'Cancelled; saved selection was not changed.': 'Peruutettu. Tallennettu valinta säilyi ennallaan.',
+    'No apps selected. Choose again, clear the list, or cancel.': 'Sovelluksia ei valittu. Valitse uudelleen, tyhjennä lista tai peruuta.',
+    'Choose apps again': 'Valitse sovellukset uudelleen',
+    'Clear all startup apps': 'Poista kaikki käynnistysvalinnat',
+    'Saved {count} startup app(s).': 'Tallennettu {count} käynnistyvää sovellusta.',
+    'They will launch next time you log in. Use omarchy-startup-apps to change this list.': 'Ne avautuvat seuraavalla kirjautumisella. Muuta valintoja Startup Apps Managerissa.',
+    'Language / Kieli': 'Kieli / Language',
+    'Could not prompt for workspace: {error}': 'Työtilaa ei voitu kysyä: {error}',
+    'Could not show summary: {error}': 'Yhteenvetoa ei voitu näyttää: {error}',
+    'Could not open the selection menu: {error}': 'Valintavalikkoa ei voitu avata: {error}',
+    'Could not save selection: {error}': 'Valintaa ei voitu tallentaa: {error}',
+    'Could not save language choice.': 'Kielivalintaa ei voitu tallentaa.',
+}
+GERMAN = {'Default (no override)': 'Standard (keine Überschreibung)', 'Other (11-99)': 'Andere (11-99)', 'Save and exit': 'Speichern und beenden', 'Cancel': 'Abbrechen', 'Choose a workspace for {name}. Enter: confirm. Esc: cancel.': 'Arbeitsbereich für {name} auswählen. Eingabetaste: bestätigen. Esc: abbrechen.', 'Choose a workspace number (11-99): ': 'Arbeitsbereichsnummer wählen (11-99): ', 'Workspace must be a number from 11 to 99.': 'Der Arbeitsbereich muss eine Zahl von 11 bis 99 sein.', 'Unexpected workspace selection.': 'Unerwartete Arbeitsbereichsauswahl.', 'Workspace {number}': 'Arbeitsbereich {number}', 'Default workspace': 'Standard-Arbeitsbereich', 'No fixed workspace': 'Kein fester Arbeitsbereich', 'Startup apps by workspace. Select an app to change its workspace, or save.': 'Autostart-Apps nach Arbeitsbereich. Wähle eine App, um ihren Arbeitsbereich zu ändern, oder speichere.', 'More saved assignments shown in the app list.': 'Weitere gespeicherte Zuordnungen werden in der App-Liste angezeigt.', 'No startup apps selected yet.': 'Noch keine Autostart-Apps ausgewählt.', 'none': 'keine', 'STARTUP WORKSPACES': 'AUTOSTART-ARBEITSBEREICHE', 'Free for startup (1–10): {free}': 'Frei für Autostart (1–10): {free}', 'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.': 'Wähle Apps, die bei der Anmeldung geöffnet werden. X oder Leertaste: aus-/abwählen. Eingabetaste: weiter. Esc: abbrechen.', 'This Omarchy tool needs gum, the terminal UI tool used by Omarchy.': 'Dieses Omarchy-Werkzeug benötigt gum, das Terminal-UI-Werkzeug von Omarchy.', 'Install it with: sudo pacman -S gum': 'Installiere es mit: sudo pacman -S gum', 'No launchable .desktop applications were found.': 'Keine startbaren .desktop-Anwendungen gefunden.', 'Cancelled; saved selection was not changed.': 'Abgebrochen; die gespeicherte Auswahl wurde nicht geändert.', 'No apps selected. Choose again, clear the list, or cancel.': 'Keine Apps ausgewählt. Erneut wählen, Liste leeren oder abbrechen.', 'Choose apps again': 'Apps erneut wählen', 'Clear all startup apps': 'Alle Autostart-Apps entfernen', 'Saved {count} startup app(s).': '{count} Autostart-App(s) gespeichert.', 'They will launch next time you log in. Use omarchy-startup-apps to change this list.': 'Sie werden beim nächsten Login gestartet. Mit omarchy-startup-apps änderst du diese Liste.', 'Language / Kieli': 'Sprache / Kieli', 'Could not prompt for workspace: {error}': 'Arbeitsbereich konnte nicht abgefragt werden: {error}', 'Could not show summary: {error}': 'Zusammenfassung konnte nicht angezeigt werden: {error}', 'Could not open the selection menu: {error}': 'Auswahlmenü konnte nicht geöffnet werden: {error}', 'Could not save selection: {error}': 'Auswahl konnte nicht gespeichert werden: {error}', 'Could not save language choice.': 'Sprachauswahl konnte nicht gespeichert werden.'}
+
+def tr(source, **values):
+    return ({"fi":FINNISH,"de":GERMAN}.get(CURRENT_LANGUAGE,{}).get(source,source)).format(**values)
+
+def read_small(path):
+    try:
+        with path.open(encoding='utf-8') as f:
+            return f.readline(64).strip()
+    except (OSError, UnicodeError):
+        return ''
+
+def selected_language():
+    preference = read_small(LANGUAGE_FILE)
+    if preference in ('en','fi','de'):
+        return preference
+    automatic = read_small(HOME / '.config/omarchy/language') or os.environ.get('LANG','en')
+    base = re.split(r'[-_.]',automatic)[0]
+    return base if base in ('fi','de') else 'en'
+
+def language_choice(args):
+    if args:
+        code = args[0]
+    else:
+        if not shutil.which('gum'):
+            print('Choose with --language auto, --language en, --language fi or --language de.')
+            return 1
+        result = subprocess.run(['gum','choose','--header',tr('Language / Kieli'),*LANGUAGE_NAMES.values()], text=True, stdout=subprocess.PIPE)
+        if result.returncode:
+            return 0
+        code = next((k for k,v in LANGUAGE_NAMES.items() if v == result.stdout.strip()), '')
+    if code not in LANGUAGE_NAMES:
+        print('Choose auto, en, fi or de.',file=sys.stderr)
+        return 1
+    try:
+        CONFIG_DIR.mkdir(parents=True,exist_ok=True)
+        fd,tmp = tempfile.mkstemp(prefix='language-',dir=CONFIG_DIR)
+        try:
+            with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(code+'\n')
+            os.replace(tmp,LANGUAGE_FILE)
+        finally:
+            if os.path.exists(tmp): os.unlink(tmp)
+    except OSError:
+        print(tr('Could not save language choice.'),file=sys.stderr)
+        return 1
+    return 0
+
+def init_language():
+    global CURRENT_LANGUAGE, DEFAULT_WORKSPACE_LABEL, OTHER_WORKSPACE_LABEL, SAVE_CHOICE, CANCEL_CHOICE
+    CURRENT_LANGUAGE = selected_language()
+    DEFAULT_WORKSPACE_LABEL = tr('Default (no override)')
+    OTHER_WORKSPACE_LABEL = tr('Other (11-99)')
+    SAVE_CHOICE = tr('Save and exit')
+    CANCEL_CHOICE = tr('Cancel')
+
 
 MAX_APP_ID_LEN = 512
 MAX_CLASS_LEN = 512
@@ -165,7 +258,7 @@ def write_selected_entries(entries, path=None):
 
 
 def _prompt_workspace(app, existing, apps):
-    header = f"Choose a workspace for {app['name']}. Enter: confirm. Esc: cancel."
+    header = tr("Choose a workspace for {name}. Enter: confirm. Esc: cancel.", name=app["name"])
     header = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in header)
     options = [DEFAULT_WORKSPACE_LABEL] + [str(number) for number in range(1, 11)]
     if existing is not None and existing not in range(1, 11):
@@ -178,27 +271,27 @@ def _prompt_workspace(app, existing, apps):
     try:
         result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
     except OSError as exc:
-        print(f'Could not prompt for workspace: {exc}', file=sys.stderr)
+        print(tr('Could not prompt for workspace: {error}',error=exc), file=sys.stderr)
         return False, None
     if result.returncode != 0:
         return False, None
     lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if len(lines) != 1 or lines[0] not in options:
-        print('Unexpected workspace selection.', file=sys.stderr)
+        print(tr('Unexpected workspace selection.'), file=sys.stderr)
         return False, None
     choice = lines[0]
     if choice == OTHER_WORKSPACE_LABEL:
-        args = ['gum', 'input', '--prompt', f"Choose a workspace number (11-99): "]
+        args = ['gum', 'input', '--prompt', tr("Choose a workspace number (11-99): ")]
         try:
             result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
         except OSError as exc:
-            print(f'Could not prompt for workspace: {exc}', file=sys.stderr)
+            print(tr('Could not prompt for workspace: {error}',error=exc), file=sys.stderr)
             return False, None
         if result.returncode != 0:
             return False, None
         value = result.stdout.strip()
         if not re.fullmatch(r'[0-9]{1,2}', value) or not 11 <= int(value) <= 99:
-            print('Workspace must be a number from 11 to 99.', file=sys.stderr)
+            print(tr('Workspace must be a number from 11 to 99.'), file=sys.stderr)
             return False, None
         return True, int(value)
     return True, label_to_workspace[choice]
@@ -232,7 +325,7 @@ CANCEL_CHOICE = 'Cancel'
 
 
 def _workspace_summary_label(app, workspace, duplicate_names):
-    where = f'Workspace {workspace}' if workspace is not None else 'Default workspace'
+    where = tr('Workspace {number}',number=workspace) if workspace is not None else tr('Default workspace')
     name = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in app['name'])
     if name in duplicate_names:
         name += f" [{app['id']}]"
@@ -257,10 +350,10 @@ def review_workspaces(selected_entries, available):
                     for app_id in ordered}
         try:
             result = subprocess.run(['gum', 'choose', '--height', '16', '--header',
-                'Startup apps by workspace. Select an app to change its workspace, or save.',
+                tr('Startup apps by workspace. Select an app to change its workspace, or save.'),
                 '--', SAVE_CHOICE, *rows, CANCEL_CHOICE], text=True, stdout=subprocess.PIPE)
         except OSError as exc:
-            print(f'Could not show summary: {exc}', file=sys.stderr)
+            print(tr('Could not show summary: {error}',error=exc), file=sys.stderr)
             return None
         if result.returncode != 0:
             return None
@@ -288,34 +381,34 @@ def startup_overview(current, apps, width=80, max_lines=8):
             groups.setdefault(current[app['id']], []).append(_plain_name(app['name']))
     lines = []
     for workspace in sorted(groups, key=lambda n: (n is None, n or 0)):
-        label = f'Workspace {workspace}' if workspace is not None else 'No fixed workspace'
+        label = tr('Workspace {number}',number=workspace) if workspace is not None else tr('No fixed workspace')
         lines.extend(textwrap.wrap(f'{label}: ' + ', '.join(groups[workspace]),
                                    width=max(25, width), subsequent_indent='  '))
     if len(lines) > max_lines:
-        lines = lines[:max_lines] + ['More saved assignments shown in the app list.']
+        lines = lines[:max_lines] + [tr('More saved assignments shown in the app list.')]
     if not groups:
-        lines.append('No startup apps selected yet.')
-    free = ', '.join(str(n) for n in range(1, 11) if n not in groups) or 'none'
-    return '\n'.join(['STARTUP WORKSPACES', *lines,
-                      f'Free for startup (1–10): {free}', '',
-                      'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.'])
+        lines.append(tr('No startup apps selected yet.'))
+    free = ', '.join(str(n) for n in range(1, 11) if n not in groups) or tr('none')
+    return '\n'.join([tr('STARTUP WORKSPACES'), *lines,
+                      tr('Free for startup (1–10): {free}',free=free), '',
+                      tr('Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.')])
 
 
 def startup_app_label(app, current):
     label = f"{_plain_name(app['name'])}  [{app['id']}]"
     if app['id'] in current:
         workspace = current[app['id']]
-        label += f'  — Workspace {workspace}' if workspace is not None else '  — Default workspace'
+        label += '  — ' + (tr('Workspace {number}',number=workspace) if workspace is not None else tr('Default workspace'))
     return label
 
 def choose_apps():
     if not shutil.which('gum'):
-        print('This Omarchy tool needs gum, the terminal UI tool used by Omarchy.')
-        print('Install it with: sudo pacman -S gum')
+        print(tr('This Omarchy tool needs gum, the terminal UI tool used by Omarchy.'))
+        print(tr('Install it with: sudo pacman -S gum'))
         return 1
     apps = desktop_files()
     if not apps:
-        print('No launchable .desktop applications were found.')
+        print(tr('No launchable .desktop applications were found.'))
         return 1
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     current_entries = load_selected_entries()
@@ -336,10 +429,10 @@ def choose_apps():
         try:
             result = subprocess.run(args, text=True, stdout=subprocess.PIPE)
         except OSError as exc:
-            print(f'Could not start gum: {exc}')
+            print(tr('Could not open the selection menu: {error}',error=exc))
             return 1
         if result.returncode != 0:
-            print('Cancelled; saved selection was not changed.')
+            print(tr('Cancelled; saved selection was not changed.'))
             return 0
         selected_ids = []
         for line in result.stdout.splitlines():
@@ -351,18 +444,18 @@ def choose_apps():
         # Enter without toggling anything must not silently erase the saved list.
         try:
             empty = subprocess.run(['gum', 'choose', '--header',
-                'No apps selected. Choose again, clear the list, or cancel.',
-                'Choose apps again', 'Clear all startup apps', 'Cancel'],
+                tr('No apps selected. Choose again, clear the list, or cancel.'),
+                tr('Choose apps again'), tr('Clear all startup apps'), CANCEL_CHOICE],
                 text=True, stdout=subprocess.PIPE)
         except OSError as exc:
-            print(f'Could not start gum: {exc}', file=sys.stderr)
+            print(tr('Could not open the selection menu: {error}',error=exc), file=sys.stderr)
             return 1
-        decision = empty.stdout.strip() if empty.returncode == 0 else 'Cancel'
-        if decision == 'Choose apps again':
+        decision = empty.stdout.strip() if empty.returncode == 0 else CANCEL_CHOICE
+        if decision == tr('Choose apps again'):
             continue
-        if decision == 'Clear all startup apps':
+        if decision == tr('Clear all startup apps'):
             break
-        print('Cancelled; saved selection was not changed.')
+        print(tr('Cancelled; saved selection was not changed.'))
         return 0
     available = {app['id']: app for app in apps}
     selected_entries = []
@@ -373,23 +466,23 @@ def choose_apps():
         app = available[app_id]
         ok, workspace = _prompt_workspace(app, None, available)
         if not ok:
-            print('Cancelled; saved selection was not changed.')
+            print(tr('Cancelled; saved selection was not changed.'))
             return 0
         selected_entries.append((app_id, workspace))
     if selected_entries:
         selected_entries = review_workspaces(selected_entries, available)
         if selected_entries is None:
-            print('Cancelled; saved selection was not changed.')
+            print(tr('Cancelled; saved selection was not changed.'))
             return 0
     if not _check_duplicate_classes(selected_entries, available):
         return 1
     try:
         write_selected_entries(selected_entries)
     except OSError as exc:
-        print(f'Could not save selection: {exc}', file=sys.stderr)
+        print(tr('Could not save selection: {error}',error=exc), file=sys.stderr)
         return 1
-    print(f'Saved {len(selected_entries)} startup app(s).')
-    print('They will launch next time you log in. Use `omarchy-startup-apps` to change this list.')
+    print(tr('Saved {count} startup app(s).',count=len(selected_entries)))
+    print(tr('They will launch next time you log in. Use omarchy-startup-apps to change this list.'))
     return 0
 
 
@@ -529,6 +622,9 @@ def main():
         for app in desktop_files():
             print(f"{app['name']}\t{app['id']}")
         return 0
+    init_language()
+    if len(sys.argv)>1 and sys.argv[1]=='--language':
+        return language_choice(sys.argv[2:])
     return choose_apps()
 
 if __name__ == '__main__':
