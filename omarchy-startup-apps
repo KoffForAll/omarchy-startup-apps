@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 from pathlib import Path
 
 HOME = Path.home()
@@ -563,6 +564,16 @@ def _launch_one(app, app_id, launcher):
         print(f'Could not launch {app_id}: {exc}', file=sys.stderr)
 
 
+def launch_delay_seconds():
+    # Keep launch timing opt-in, separate from saved apps and workspaces.
+    value = read_small(CONFIG_DIR / 'launch-delay')
+    try:
+        delay = int(value)
+    except ValueError:
+        return 0
+    return delay if 0 <= delay <= 120 else 0
+
+
 def launch_apps():
     if not SELECTED_FILE.exists():
         return 0
@@ -610,7 +621,10 @@ def launch_apps():
             continue
         approved.append((app, app_id))
 
-    for app, app_id in approved:
+    delay = launch_delay_seconds()
+    for index, (app, app_id) in enumerate(approved):
+        if index and delay:
+            time.sleep(delay)
         _launch_one(app, app_id, launcher)
     return 0
 

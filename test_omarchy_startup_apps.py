@@ -381,6 +381,38 @@ class StartupAppsTests(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(launches, [['/usr/bin/gtk-launch', 'first']])
 
+    def test_launch_delay_staggers_valid_apps_without_extra_wait(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t1\nmissing\t2\nsecond\t3\nthird\t4\n', encoding='utf-8')
+        (self.config_dir / 'launch-delay').write_text('5\n', encoding='utf-8')
+        apps = self.make_apps() + [
+            {'id': 'third', 'name': 'Third', 'path': Path('/tmp/third.desktop'),
+             'exec': 'third', 'startup_wm_class': 'ThirdClass'},
+        ]
+        events = []
+        with mock.patch.object(APP, 'desktop_files', return_value=apps), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/fake'), \
+             mock.patch.object(APP, '_register_workspace_rule',
+                               side_effect=lambda *a: events.append(('rule', a[-1]))), \
+             mock.patch.object(APP, '_launch_one',
+                               side_effect=lambda app, app_id, launcher: events.append(('launch', app_id))), \
+             mock.patch.object(APP.time, 'sleep',
+                               side_effect=lambda seconds: events.append(('sleep', seconds))):
+            self.assertEqual(APP.launch_apps(), 0)
+        self.assertEqual(events, [('rule', 1), ('rule', 3), ('rule', 4),
+                                  ('launch', 'first'), ('sleep', 5), ('launch', 'second'),
+                                  ('sleep', 5), ('launch', 'third')])
+
+    def test_invalid_or_missing_launch_delay_preserves_original_behavior(self):
+        self.config_dir.mkdir(parents=True)
+        delay = self.config_dir / 'launch-delay'
+        self.assertEqual(APP.launch_delay_seconds(), 0)
+        for value in ('-1', '121', 'oops', '1.5', ''):
+            delay.write_text(value, encoding='utf-8')
+            self.assertEqual(APP.launch_delay_seconds(), 0)
+        delay.write_text('5', encoding='utf-8')
+        self.assertEqual(APP.launch_delay_seconds(), 5)
+
     def test_launch_never_uses_shell_for_fallback_exec(self):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('second\t3\n', encoding='utf-8')

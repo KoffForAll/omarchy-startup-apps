@@ -22,6 +22,8 @@ On login, the launcher registers workspace rules with Hyprland before opening an
 
 The selection is saved in `~/.config/omarchy-startup-apps/selected-apps.txt` (one desktop ID per line, optionally followed by a tab and workspace number). Older ID-only files are supported. `omarchy-startup-apps --list` lists applications and IDs.
 
+Optional: set `~/.config/omarchy-startup-apps/launch-delay` to an integer from 0 to 120 (seconds between launch requests) to reduce simultaneous startup load. Missing or invalid values keep the original immediate launch behavior. Workspace assignments are registered before any app starts.
+
 ## Remove
 
 Remove the bar widget with `omarchy plugin remove koffforall.startup-apps`. Delete `~/.local/bin/omarchy-startup-apps` and its desktop launcher from `~/.local/share/applications/`. Remove this manager's startup hook from `~/.config/hypr/autostart.lua` (either the delayed `o.exec_on_start(...)` line or the original `o.launch_on_start(...)` line containing `omarchy-startup-apps --launch`). Keep or remove its selection directory as desired.
