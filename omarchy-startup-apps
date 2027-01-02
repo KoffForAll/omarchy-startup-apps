@@ -77,6 +77,21 @@ GERMAN.update({
     'Nothing saved; check the workspace choices.': 'Nicht gespeichert. Arbeitsbereiche überprüfen.',
 })
 
+FINNISH.update({
+    'Search apps: ': 'Hae sovelluksia: ', 'No matching apps': 'Ei hakutuloksia',
+    'Matches: {count}/{total}': 'Tuloksia: {count}/{total}',
+    'Type to search · Enter: toggle · Tab: select list/buttons': 'Kirjoita haku · Enter: valitse/poista · Tab: lista/painikkeet',
+    'F2: Save · F3: Save and exit · F4: Workspaces': 'F2: tallenna · F3: tallenna ja poistu · F4: työtilat',
+    'Esc: clear search / discard unsaved changes': 'Esc: tyhjennä haku / hylkää tallentamattomat muutokset',
+})
+GERMAN.update({
+    'Search apps: ': 'Apps suchen: ', 'No matching apps': 'Keine passenden Apps',
+    'Matches: {count}/{total}': 'Treffer: {count}/{total}',
+    'Type to search · Enter: toggle · Tab: select list/buttons': 'Tippen: suchen · Enter: wählen · Tab: Liste/Tasten',
+    'F2: Save · F3: Save and exit · F4: Workspaces': 'F2: speichern · F3: speichern und beenden · F4: Arbeitsbereiche',
+    'Esc: clear search / discard unsaved changes': 'Esc: Suche leeren / Änderungen verwerfen',
+})
+
 def tr(source, **values):
     return ({"fi":FINNISH,"de":GERMAN}.get(CURRENT_LANGUAGE,{}).get(source,source)).format(**values)
 
@@ -183,6 +198,9 @@ def desktop_files():
                 found[rel_id] = {
                     'id': desktop_id,
                     'name': name,
+                    'generic_name': section.get('GenericName', '').strip(),
+                    'comment': section.get('Comment', '').strip(),
+                    'keywords': section.get('Keywords', '').replace(';', ' ').strip(),
                     'path': path,
                     'exec': exec_line,
                     'startup_wm_class': section.get('StartupWMClass', '').strip(),
@@ -514,24 +532,65 @@ def choose_apps():
 
 
 
+def _search_initials(value):
+    # Word boundaries include CamelCase and desktop-ID separators. Keep
+    # non-ASCII letters as well so Finnish and German names remain searchable.
+    split = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', value)
+    return ''.join(word[0] for word in re.findall(r'[^\W_]+', split.casefold()))
+
+
+def search_apps(apps, query):
+    """Filter the complete catalog, rank names first, and never alter selection.
+
+    Match style follows Omarchy's launcher: all space-separated terms match
+    name, desktop ID, keywords, comment or short acronym, with name matches
+    ranked ahead of metadata matches.
+    """
+    query = query.strip().casefold()
+    if not query:
+        return list(apps)
+    terms = query.split()
+    matches = []
+    for app in apps:
+        name, app_id = app['name'].casefold(), app['id'].casefold()
+        generic = app.get('generic_name', '')
+        keywords = app.get('keywords', '')
+        metadata = ' '.join((name, app_id, generic, app.get('comment',''), keywords)).casefold()
+        initials = _search_initials(' '.join((app['name'], generic, keywords, app['id'])))
+        if not all(term in metadata or (len(term) <= 5 and term in initials) for term in terms):
+            continue
+        if name.startswith(query):
+            rank, offset = 0, 0
+        elif app_id.startswith(query):
+            rank, offset = 1, 0
+        elif query in name:
+            rank, offset = 2, name.index(query)
+        elif query in app_id:
+            rank, offset = 3, app_id.index(query)
+        elif query in metadata:
+            rank, offset = 4, metadata.index(query)
+        elif query in initials:
+            rank, offset = 5, initials.index(query)
+        else:
+            rank, offset = 6, 0
+        matches.append(((rank, offset, len(name), name, app_id), app))
+    return [app for _, app in sorted(matches, key=lambda match: match[0])]
+
+
 def _main_selector(screen, apps, selected, assigned, saved, ui, message):
-    """Main selection stays in place; footer actions return only when invoked."""
-    try:
-        curses.curs_set(0)
-    except curses.error:
-        pass
+    """Search only changes the visible rows; saving uses every selected ID."""
     try:
         curses.mousemask(curses.ALL_MOUSE_EVENTS)
         curses.mouseinterval(150)
     except curses.error:
         pass
     screen.keypad(True)
-    # A click and a keyboard action share one action path. Use the existing
-    # terminal foreground/background and reverse video, not fixed colors.
     actions = [('save', tr('Save')), ('exit', tr('Save and exit')), ('review', tr('Workspaces'))]
-    cursor = max(0, min(ui.get('cursor', 0), len(apps) - 1))
-    top = max(0, ui.get('top', 0))
-    focus = -1  # -1 is the app list, otherwise footer button index
+    query = ui.get('query', '')
+    query_pos = min(len(query), ui.get('query_pos', len(query)))
+    cursor = max(0, ui.get('cursor',0))
+    top = max(0, ui.get('top',0))
+    focus = -2  # search, list (-1), or footer button (0–2)
 
     def toggle(app_id):
         nonlocal message
@@ -540,6 +599,12 @@ def _main_selector(screen, apps, selected, assigned, saved, ui, message):
             selected.remove(app_id)
         else:
             selected.append(app_id)
+
+    def set_query(value, position=None):
+        nonlocal query, query_pos, cursor, top
+        query = value[:160]
+        query_pos = len(query) if position is None else min(len(query), max(0,position))
+        cursor = top = 0
 
     def put(y, x, text, attr=0):
         height, width = screen.getmaxyx()
@@ -552,116 +617,171 @@ def _main_selector(screen, apps, selected, assigned, saved, ui, message):
     while True:
         height, width = screen.getmaxyx()
         screen.erase()
-        if height < 14 or width < 28:
+        if height < 16 or width < 28:
             put(0, 0, tr('Resize the terminal to show the menu. Esc: exit.'))
             screen.refresh()
             if screen.getch() == 27:
                 return 'cancel'
             continue
+        visible = search_apps(apps, query)
+        cursor = max(0,min(cursor,len(visible)-1))
         preview = {app_id: assigned.get(app_id) for app_id in selected}
-        # Only fixed assignments are listed; pending toggles are reflected immediately.
-        overview = startup_overview(preview, apps, width=max(25, width-2),
-                                   max_lines=max(1, min(5, height-12))).splitlines()[:-2]
-        button_texts = [f' [ {title} ] ' for _, title in actions]
-        button_rows = 1 if sum(map(len, button_texts)) < width else len(button_texts)
-        controls = textwrap.wrap(tr('X / Space: toggle   Tab: buttons   S: Save   E: Save and exit   W: Workspaces'),
-                                 width=max(25,width-2))
-        controls += [tr('Esc: discard unsaved changes')]
-        controls = controls[:3]
+        # Workspace summary remains global, even when the visible list is filtered.
+        overview = startup_overview(preview, apps, width=max(25,width-2),
+                                   max_lines=max(1,min(4,height-14))).splitlines()[:-2]
+        labels = [f' [ {title} ] ' for _, title in actions]
+        button_rows = 1 if sum(map(len, labels)) < width else len(labels)
+        controls = [tr('Type to search · Enter: toggle · Tab: select list/buttons'),
+                    tr('F2: Save · F3: Save and exit · F4: Workspaces'),
+                    tr('Esc: clear search / discard unsaved changes')]
         footer_y = height - len(controls) - button_rows - 2
-        # Keep a scrollable list even in a short terminal. Overview is optional.
-        overview = overview[:max(1, footer_y-4)]
-        for row, line in enumerate(overview):
-            put(row, 1, line, curses.A_BOLD if row == 0 else 0)
-        list_y = len(overview)+1
-        list_height = max(1, footer_y-list_y-1)
+        overview = overview[:max(1,footer_y-5)]
+
+        search_label = tr('Search apps: ')
+        field_x = len(search_label)+1
+        field_width = max(1,width-field_x-2)
+        query_offset = max(0,query_pos-field_width+1)
+        display = query[query_offset:query_offset+field_width]
+        put(0,1,search_label,curses.A_BOLD)
+        put(0,field_x,display.ljust(field_width),curses.A_UNDERLINE | (curses.A_BOLD if focus == -2 else 0))
+        for row,line in enumerate(overview, start=1):
+            put(row,1,line,curses.A_BOLD if row == 1 else 0)
+        list_y = len(overview)+2
+        list_height = max(1,footer_y-list_y-1)
         if cursor < top:
             top = cursor
-        if cursor >= top + list_height:
-            top = cursor - list_height + 1
-        top = min(top, max(0,len(apps)-list_height))
-        for row in range(min(list_height,len(apps)-top)):
-            app = apps[top+row]
+        if cursor >= top+list_height:
+            top = cursor-list_height+1
+        top = min(top,max(0,len(visible)-list_height))
+        if not visible:
+            put(list_y,1,tr('No matching apps'),curses.A_DIM)
+        for row in range(min(list_height,len(visible)-top)):
+            app = visible[top+row]
             checked = '[x]' if app['id'] in selected else '[ ]'
-            # The fixed workspace is hidden as soon as the app is deselected.
-            label = startup_app_label(app, preview)
-            put(list_y+row, 1, f'{checked} {label}',
+            put(list_y+row,1,f'{checked} {startup_app_label(app,preview)}',
                 curses.A_REVERSE if focus < 0 and cursor == top+row else 0)
         changed = list(saved) != selected or any(saved.get(a) != assigned.get(a) for a in selected) or any(a not in assigned for a in selected)
-        status = tr('Selected: {count}', count=len(selected))
+        status = tr('Selected: {count}',count=len(selected)) + ' · ' + tr('Matches: {count}/{total}',count=len(visible),total=len(apps))
         if changed:
             status += ' · ' + tr('Unsaved changes')
         if message:
             status += ' · ' + message
-        put(footer_y-1, 1, status, curses.A_BOLD)
+        put(footer_y-1,1,status,curses.A_BOLD)
         regions = []
         x = 1
-        for index, label in enumerate(button_texts):
-            y = footer_y + (index if button_rows > 1 else 0)
-            start = 1 if button_rows > 1 else x
+        for index,label in enumerate(labels):
+            y = footer_y+(index if button_rows>1 else 0)
+            start = 1 if button_rows>1 else x
             put(y,start,label,curses.A_BOLD | (curses.A_REVERSE if focus == index else 0))
             regions.append((y,start,min(width-1,start+len(label)),index))
             x += len(label)
         for i,line in enumerate(controls):
             put(footer_y+button_rows+i,1,line)
+        try:
+            curses.curs_set(1 if focus == -2 else 0)
+            if focus == -2:
+                screen.move(0,min(width-2,field_x+query_pos-query_offset))
+        except curses.error:
+            pass
         screen.refresh()
-        key = screen.getch()
-        ui.update(cursor=cursor, top=top)
-        if key in (27,):
-            return 'cancel'
-        if key in (ord('s'),ord('S')):
-            return 'save'
-        if key in (ord('e'),ord('E')):
-            return 'exit'
-        if key in (ord('w'),ord('W')):
-            return 'review'
-        if key == 9:
-            focus = (focus+2) % (len(actions)+1)-1
+        raw = screen.get_wch()
+        key = ord(raw) if isinstance(raw,str) else raw
+        ui.update(query=query,query_pos=query_pos,cursor=cursor,top=top)
+        if key == 27:
+            if query:
+                set_query(''); focus=-2
+            else:
+                return 'cancel'
+        elif key in (curses.KEY_F2,curses.KEY_F3,curses.KEY_F4):
+            return actions[key-curses.KEY_F2][0]
+        elif key == 9:
+            focus = -2 if focus == len(actions)-1 else focus+1
         elif key == curses.KEY_BTAB:
-            focus = focus-1 if focus >= 0 else len(actions)-1
+            focus = len(actions)-1 if focus == -2 else focus-1
         elif key in (10,13,curses.KEY_ENTER):
-            return actions[focus][0] if focus >= 0 else 'review'
-        elif key in (ord('x'),ord('X'),32):
             if focus >= 0:
                 return actions[focus][0]
-            toggle(apps[cursor]['id'])
+            if visible:
+                toggle(visible[cursor]['id'])
         elif key == curses.KEY_MOUSE:
             try:
-                _, mx, my, _, state = curses.getmouse()
+                _,mx,my,_,state = curses.getmouse()
             except curses.error:
                 continue
             if state & (curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED):
-                hit = next((index for y,start,end,index in regions if y == my and start <= mx < end),None)
+                hit = next((index for y,start,end,index in regions if y==my and start<=mx<end),None)
                 if hit is not None:
                     return actions[hit][0]
-                if list_y <= my < list_y+list_height and top+my-list_y < len(apps):
+                if my == 0:
+                    focus = -2
+                    query_pos = max(0,min(len(query),query_offset+mx-field_x))
+                elif list_y <= my < list_y+list_height and top+my-list_y < len(visible):
                     cursor = top+my-list_y
                     focus = -1
-                    toggle(apps[cursor]['id'])
+                    toggle(visible[cursor]['id'])
             elif state & getattr(curses,'BUTTON4_PRESSED',0):
                 cursor = max(0,cursor-3); focus = -1
             elif state & getattr(curses,'BUTTON5_PRESSED',0):
-                cursor = min(len(apps)-1,cursor+3); focus = -1
+                cursor = max(0,min(len(visible)-1,cursor+3)); focus = -1
+        elif focus == -2:
+            if key == curses.KEY_DOWN:
+                focus = -1
+            elif key in (curses.KEY_BACKSPACE,127,8):
+                if query_pos:
+                    set_query(query[:query_pos-1]+query[query_pos:],query_pos-1)
+            elif key == curses.KEY_DC:
+                set_query(query[:query_pos]+query[query_pos+1:],query_pos)
+            elif key == 21:  # Ctrl+U clears the search
+                set_query('')
+            elif key == curses.KEY_LEFT:
+                query_pos = max(0,query_pos-1)
+            elif key == curses.KEY_RIGHT:
+                query_pos = min(len(query),query_pos+1)
+            elif key == curses.KEY_HOME:
+                query_pos = 0
+            elif key == curses.KEY_END:
+                query_pos = len(query)
+            elif isinstance(raw,str) and raw.isprintable() and len(query)<160:
+                set_query(query[:query_pos]+raw+query[query_pos:],query_pos+len(raw))
+        elif focus >= 0 and key in (ord('s'),ord('S')):
+            return 'save'
+        elif focus >= 0 and key in (ord('e'),ord('E')):
+            return 'exit'
+        elif focus >= 0 and key in (ord('w'),ord('W')):
+            return 'review'
+        elif key == ord('/'):
+            focus = -2; query_pos = len(query)
+        elif key in (ord('x'),ord('X'),32):
+            if focus >= 0:
+                return actions[focus][0]
+            if visible:
+                toggle(visible[cursor]['id'])
         elif focus >= 0:
             if key == curses.KEY_LEFT:
-                focus = (focus-1) % len(actions)
+                focus = (focus-1)%len(actions)
             elif key == curses.KEY_RIGHT:
-                focus = (focus+1) % len(actions)
+                focus = (focus+1)%len(actions)
             elif key == curses.KEY_UP:
                 focus = -1
         elif key == curses.KEY_UP:
-            cursor = max(0,cursor-1)
+            if cursor==0:
+                focus = -2
+            else:
+                cursor = cursor-1
         elif key == curses.KEY_DOWN:
-            cursor = min(len(apps)-1,cursor+1)
+            cursor = max(0,min(len(visible)-1,cursor+1))
         elif key == curses.KEY_PPAGE:
             cursor = max(0,cursor-list_height)
         elif key == curses.KEY_NPAGE:
-            cursor = min(len(apps)-1,cursor+list_height)
+            cursor = max(0,min(len(visible)-1,cursor+list_height))
         elif key == curses.KEY_HOME:
             cursor = 0
         elif key == curses.KEY_END:
-            cursor = len(apps)-1
-        ui.update(cursor=cursor, top=top)
+            cursor = max(0,len(visible)-1)
+        elif isinstance(raw,str) and raw.isprintable() and len(query)<160:
+            focus = -2
+            set_query(query+raw)
+        ui.update(query=query,query_pos=query_pos,cursor=cursor,top=top)
 
 
 def _prepare_entries(selected, assigned, available):

@@ -175,6 +175,45 @@ class StartupAppsTests(unittest.TestCase):
         self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t3\n')
 
 
+    def test_search_narrows_and_ranks_names_before_metadata(self):
+        apps = [
+            {'name':'YouTube Music','id':'music'},
+            {'name':'YouTube Video','id':'video'},
+            {'name':'OmaNews','id':'omanews','comment':'YouTube music news'},
+            {'name':'Firefox','id':'firefox'},
+        ]
+        self.assertEqual(APP.search_apps(apps,''), apps)
+        self.assertEqual([a['name'] for a in APP.search_apps(apps,'youtube')],
+                         ['YouTube Music','YouTube Video','OmaNews'])
+        self.assertEqual([a['name'] for a in APP.search_apps(apps,'  YouTube MUS ')],
+                         ['YouTube Music','OmaNews'])
+        self.assertEqual([a['name'] for a in APP.search_apps(apps,'ytm')], ['YouTube Music'])
+        self.assertEqual(APP.search_apps(apps,'zzz'), [])
+        self.assertEqual(len(apps),4)
+
+    def test_search_matches_keywords_ids_and_unicode(self):
+        apps = [
+            {'name':'Sääennuste','id':'weather','generic_name':'Sää',
+             'keywords':'ennuste sade tuuli'},
+            {'name':'Äänisoitin','id':'music-player','comment':'Toista musiikkia'},
+        ]
+        self.assertEqual(APP.search_apps(apps,'SÄÄ'),[apps[0]])
+        self.assertEqual(APP.search_apps(apps,'SÄDE'),[])
+        self.assertEqual(APP.search_apps(apps,'sade tuuli'),[apps[0]])
+        self.assertEqual(APP.search_apps(apps,'player'),[apps[1]])
+        self.assertEqual(APP.search_apps(apps,'ään'),[apps[1]])
+
+    def test_filtering_does_not_remove_hidden_startup_choices(self):
+        apps = self.make_apps()
+        selected = ['first','second']
+        filtered = APP.search_apps(apps,'first')
+        self.assertEqual([a['id'] for a in filtered],['first'])
+        with mock.patch.object(APP,'_prompt_workspace') as prompt:
+            entries = APP._prepare_entries(selected,{'first':3,'second':None},
+                                          {a['id']:a for a in apps})
+        self.assertEqual(entries,[('first',3),('second',None)])
+        prompt.assert_not_called()
+
     def test_direct_save_keeps_menu_open_and_preserves_workspace(self):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('first\t3\nsecond\n', encoding='utf-8')

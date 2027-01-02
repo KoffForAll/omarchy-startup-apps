@@ -16,12 +16,12 @@ The installer requires `gum`, `omarchy` and a running Omarchy shell. It installs
 
 ## Use
 
-Click the rocket in the bar or run `omarchy-startup-apps`. The opening screen shows the assigned startup workspaces and free workspaces 1–10. Select or deselect with X or Space, or click a list row. Use Tab to move to the buttons, then Enter, or click a button directly:
-- **Save (S):** save the current selection and stay in the main menu.
-- **Save and exit (E):** save and close immediately.
-- **Workspaces (W or Enter from the list):** review and change individual workspace assignments; return to the main menu to save.
+Click the rocket in the bar or run `omarchy-startup-apps`. The opening screen shows the assigned startup workspaces and free workspaces 1–10. Type in the focused search field to narrow the list by app name, keywords, desktop ID, or acronym, in the style of the Omarchy launcher. Enter toggles the highlighted match; X or Space also works when the list is focused. Click a row to toggle it. Search never deselects hidden apps. Backspace edits the search; Escape clears a nonempty search first. Tab moves between search, list and buttons, or click a button directly:
+- **Save (F2):** save the current selection and stay in the main menu.
+- **Save and exit (F3):** save and close immediately.
+- **Workspaces (F4):** review and change individual workspace assignments; return to the main menu to save.
 
-Existing apps keep their assigned workspaces. When saving a newly selected app, choose a workspace (1–10 or Other for a number up to 99), or No fixed workspace. Clearing an existing startup list requires confirmation. Escape closes without saving pending changes. After Save, those changes remain saved even if you later press Escape. If your terminal does not support the interactive controls, use `omarchy-startup-apps --classic` for the Gum menus.
+Existing apps keep their assigned workspaces. When saving a newly selected app, choose a workspace (1–10 or Other for a number up to 99), or No fixed workspace. Clearing an existing startup list requires confirmation. Escape with an empty search closes without saving pending changes. After Save, those changes remain saved even if you later press Escape. If your terminal does not support the interactive controls, use `omarchy-startup-apps --classic` for the Gum menus.
 
 On login, the launcher registers workspace rules with Hyprland before opening any selected app. This includes Chrome/Chromium installed web apps using their native Wayland application ID instead of the legacy crx_ value. Rules are applied at login and last until Hyprland reloads its configuration. Assigning a workspace does not modify OmaControl or other window-rule configuration. Apps sharing one window class cannot have conflicting assignments; apps without a reliably matching class may need the No fixed workspace option. Avoid selecting an app for autostart in another manager at the same time.
 
