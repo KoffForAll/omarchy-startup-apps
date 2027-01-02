@@ -175,6 +175,102 @@ class StartupAppsTests(unittest.TestCase):
         self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t3\n')
 
 
+    def test_direct_save_keeps_menu_open_and_preserves_workspace(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\nsecond\n', encoding='utf-8')
+        calls = []
+        def select_action(fn, apps, selected, assigned, saved, ui, message):
+            calls.append(message)
+            if len(calls) == 1:
+                selected.remove('second')
+                return 'save'
+            self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+            self.assertEqual(message, 'Changes saved.')
+            return 'exit'
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.curses, 'wrapper', side_effect=select_action), \
+             mock.patch.object(APP, 'review_workspaces') as review, \
+             mock.patch.object(APP, '_prompt_workspace') as prompt:
+            self.assertEqual(APP.direct_choose_apps(), 0)
+        review.assert_not_called()
+        prompt.assert_not_called()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+
+    def test_direct_save_and_exit_asks_only_for_new_app(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\n', encoding='utf-8')
+        def choose(fn, apps, selected, assigned, saved, ui, message):
+            selected.append('second')
+            return 'exit'
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.curses, 'wrapper', side_effect=choose), \
+             mock.patch.object(APP, '_prompt_workspace', return_value=(True, 5)) as prompt, \
+             mock.patch.object(APP, 'review_workspaces') as review:
+            self.assertEqual(APP.direct_choose_apps(), 0)
+        prompt.assert_called_once()
+        self.assertEqual(prompt.call_args[0][0]['id'], 'second')
+        review.assert_not_called()
+        self.assertEqual(self.selected_file.read_text(), 'first\t3\nsecond\t5\n')
+
+    def test_direct_review_is_staged_until_save(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\n', encoding='utf-8')
+        calls = []
+        def choose(fn, apps, selected, assigned, saved, ui, message):
+            calls.append(message)
+            if len(calls) == 1:
+                return 'review'
+            self.assertEqual(assigned['first'], 6)
+            self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+            return 'exit'
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.curses, 'wrapper', side_effect=choose), \
+             mock.patch.object(APP, 'review_workspaces', return_value=[('first', 6)]) as review:
+            self.assertEqual(APP.direct_choose_apps(), 0)
+        self.assertTrue(review.call_args.kwargs['return_to_main'])
+        self.assertEqual(self.selected_file.read_text(), 'first\t6\n')
+
+    def test_direct_cancel_new_workspace_preserves_saved_selection(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\n', encoding='utf-8')
+        calls = []
+        def choose(fn, apps, selected, assigned, saved, ui, message):
+            calls.append(message)
+            if len(calls) == 1:
+                selected.append('second')
+                return 'save'
+            self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+            return 'cancel'
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.curses, 'wrapper', side_effect=choose), \
+             mock.patch.object(APP, '_prompt_workspace', return_value=(False, None)):
+            self.assertEqual(APP.direct_choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+
+    def test_direct_clear_all_requires_confirmation(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\n', encoding='utf-8')
+        calls = []
+        def choose(fn, apps, selected, assigned, saved, ui, message):
+            calls.append(message)
+            if len(calls) == 1:
+                selected.clear()
+                return 'exit'
+            self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+            return 'cancel'
+        with mock.patch.object(APP, 'desktop_files', return_value=self.make_apps()), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.curses, 'wrapper', side_effect=choose), \
+             mock.patch.object(APP.subprocess, 'run', return_value=result(0, APP.CANCEL_CHOICE+'\n')) as clear:
+            self.assertEqual(APP.direct_choose_apps(), 0)
+        clear.assert_called_once()
+        self.assertEqual(self.selected_file.read_text(), 'first\t3\n')
+
     def test_selected_order_workspaces_and_existing_preference(self):
         self.config_dir.mkdir(parents=True)
         self.selected_file.write_text('second\t4\n', encoding='utf-8')

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Theme-aware Omarchy startup app selector using the user's terminal palette."""
 import configparser
+import curses
 import os
 import re
 import shlex
@@ -54,6 +55,27 @@ FINNISH = {
     'Could not save language choice.': 'Kielivalintaa ei voitu tallentaa.',
 }
 GERMAN = {'Default (no override)': 'Standard (keine Überschreibung)', 'Other (11-99)': 'Andere (11-99)', 'Save and exit': 'Speichern und beenden', 'Cancel': 'Abbrechen', 'Choose a workspace for {name}. Enter: confirm. Esc: cancel.': 'Arbeitsbereich für {name} auswählen. Eingabetaste: bestätigen. Esc: abbrechen.', 'Choose a workspace number (11-99): ': 'Arbeitsbereichsnummer wählen (11-99): ', 'Workspace must be a number from 11 to 99.': 'Der Arbeitsbereich muss eine Zahl von 11 bis 99 sein.', 'Unexpected workspace selection.': 'Unerwartete Arbeitsbereichsauswahl.', 'Workspace {number}': 'Arbeitsbereich {number}', 'Default workspace': 'Standard-Arbeitsbereich', 'No fixed workspace': 'Kein fester Arbeitsbereich', 'Startup apps by workspace. Select an app to change its workspace, or save.': 'Autostart-Apps nach Arbeitsbereich. Wähle eine App, um ihren Arbeitsbereich zu ändern, oder speichere.', 'More saved assignments shown in the app list.': 'Weitere gespeicherte Zuordnungen werden in der App-Liste angezeigt.', 'No startup apps selected yet.': 'Noch keine Autostart-Apps ausgewählt.', 'none': 'keine', 'STARTUP WORKSPACES': 'AUTOSTART-ARBEITSBEREICHE', 'Free for startup (1–10): {free}': 'Frei für Autostart (1–10): {free}', 'Choose apps to open at login. X or Space: select/deselect. Enter: next. Esc: cancel.': 'Wähle Apps, die bei der Anmeldung geöffnet werden. X oder Leertaste: aus-/abwählen. Eingabetaste: weiter. Esc: abbrechen.', 'This Omarchy tool needs gum, the terminal UI tool used by Omarchy.': 'Dieses Omarchy-Werkzeug benötigt gum, das Terminal-UI-Werkzeug von Omarchy.', 'Install it with: sudo pacman -S gum': 'Installiere es mit: sudo pacman -S gum', 'No launchable .desktop applications were found.': 'Keine startbaren .desktop-Anwendungen gefunden.', 'Cancelled; saved selection was not changed.': 'Abgebrochen; die gespeicherte Auswahl wurde nicht geändert.', 'No apps selected. Choose again, clear the list, or cancel.': 'Keine Apps ausgewählt. Erneut wählen, Liste leeren oder abbrechen.', 'Choose apps again': 'Apps erneut wählen', 'Clear all startup apps': 'Alle Autostart-Apps entfernen', 'Saved {count} startup app(s).': '{count} Autostart-App(s) gespeichert.', 'They will launch next time you log in. Use omarchy-startup-apps to change this list.': 'Sie werden beim nächsten Login gestartet. Mit omarchy-startup-apps änderst du diese Liste.', 'Language / Kieli': 'Sprache / Kieli', 'Could not prompt for workspace: {error}': 'Arbeitsbereich konnte nicht abgefragt werden: {error}', 'Could not show summary: {error}': 'Zusammenfassung konnte nicht angezeigt werden: {error}', 'Could not open the selection menu: {error}': 'Auswahlmenü konnte nicht geöffnet werden: {error}', 'Could not save selection: {error}': 'Auswahl konnte nicht gespeichert werden: {error}', 'Could not save language choice.': 'Sprachauswahl konnte nicht gespeichert werden.'}
+
+FINNISH.update({
+    'Save': 'Tallenna', 'Workspaces': 'Työtilat', 'Return to main menu': 'Palaa päävalikkoon',
+    'Startup apps by workspace. Select an app to change its workspace, or return.': 'Valitse sovellus vaihtaaksesi työtilaa tai palaa päävalikkoon.',
+    'X / Space: toggle   Tab: buttons   S: Save   E: Save and exit   W: Workspaces': 'X / välilyönti: valitse   Tab: painikkeet   S: tallenna   E: tallenna ja poistu   W: työtilat',
+    'Esc: discard unsaved changes': 'Esc: hylkää tallentamattomat muutokset',
+    'Selected: {count}': 'Valittu: {count}', 'Unsaved changes': 'Tallentamattomia muutoksia',
+    'Resize the terminal to show the menu. Esc: exit.': 'Suurenna päätettä näyttääksesi valikon. Esc: poistu.',
+    'Changes saved.': 'Muutokset tallennettu.', 'Workspace choices ready; save from the main menu.': 'Työtilat valittu. Tallenna päävalikossa.',
+    'Nothing saved; check the workspace choices.': 'Ei tallennettu. Tarkista työtilavalinnat.',
+})
+GERMAN.update({
+    'Save': 'Speichern', 'Workspaces': 'Arbeitsbereiche', 'Return to main menu': 'Zurück zum Hauptmenü',
+    'Startup apps by workspace. Select an app to change its workspace, or return.': 'Wähle eine App zum Ändern des Arbeitsbereichs oder kehre zurück.',
+    'X / Space: toggle   Tab: buttons   S: Save   E: Save and exit   W: Workspaces': 'X / Leertaste: wählen   Tab: Tasten   S: speichern   E: speichern und beenden   W: Arbeitsbereiche',
+    'Esc: discard unsaved changes': 'Esc: ungespeicherte Änderungen verwerfen',
+    'Selected: {count}': 'Ausgewählt: {count}', 'Unsaved changes': 'Ungespeicherte Änderungen',
+    'Resize the terminal to show the menu. Esc: exit.': 'Terminal vergrößern. Esc: beenden.',
+    'Changes saved.': 'Änderungen gespeichert.', 'Workspace choices ready; save from the main menu.': 'Arbeitsbereiche gewählt. Im Hauptmenü speichern.',
+    'Nothing saved; check the workspace choices.': 'Nicht gespeichert. Arbeitsbereiche überprüfen.',
+})
 
 def tr(source, **values):
     return ({"fi":FINNISH,"de":GERMAN}.get(CURRENT_LANGUAGE,{}).get(source,source)).format(**values)
@@ -332,9 +354,11 @@ def _workspace_summary_label(app, workspace, duplicate_names):
     return f"{tr('Workspace {number}',number=workspace)}: {name}" if workspace is not None else name
 
 
-def review_workspaces(selected_entries, available):
+def review_workspaces(selected_entries, available, return_to_main=False):
     """Review apps grouped by workspace; edit just the app chosen."""
     assigned = dict(selected_entries)
+    done_choice = tr('Return to main menu') if return_to_main else SAVE_CHOICE
+    header = tr('Startup apps by workspace. Select an app to change its workspace, or return.') if return_to_main else tr('Startup apps by workspace. Select an app to change its workspace, or save.')
     names = [available[app_id]['name'] for app_id in assigned]
     duplicate_names = {name for name in names if names.count(name) > 1}
     while True:
@@ -350,15 +374,14 @@ def review_workspaces(selected_entries, available):
                     for app_id in ordered}
         try:
             result = subprocess.run(['gum', 'choose', '--height', '16', '--header',
-                tr('Startup apps by workspace. Select an app to change its workspace, or save.'),
-                '--', SAVE_CHOICE, *rows, CANCEL_CHOICE], text=True, stdout=subprocess.PIPE)
+                header, '--', done_choice, *rows, CANCEL_CHOICE], text=True, stdout=subprocess.PIPE)
         except OSError as exc:
             print(tr('Could not show summary: {error}',error=exc), file=sys.stderr)
             return None
         if result.returncode != 0:
             return None
         choice = result.stdout.strip()
-        if choice == SAVE_CHOICE:
+        if choice == done_choice:
             return list(assigned.items())
         if choice == CANCEL_CHOICE or choice not in rows:
             return None
@@ -488,6 +511,224 @@ def choose_apps():
     print(tr('Saved {count} startup app(s).',count=len(selected_entries)))
     print(tr('They will launch next time you log in. Use omarchy-startup-apps to change this list.'))
     return 0
+
+
+
+def _main_selector(screen, apps, selected, assigned, saved, ui, message):
+    """Main selection stays in place; footer actions return only when invoked."""
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    try:
+        curses.mousemask(curses.ALL_MOUSE_EVENTS)
+        curses.mouseinterval(150)
+    except curses.error:
+        pass
+    screen.keypad(True)
+    # A click and a keyboard action share one action path. Use the existing
+    # terminal foreground/background and reverse video, not fixed colors.
+    actions = [('save', tr('Save')), ('exit', tr('Save and exit')), ('review', tr('Workspaces'))]
+    cursor = max(0, min(ui.get('cursor', 0), len(apps) - 1))
+    top = max(0, ui.get('top', 0))
+    focus = -1  # -1 is the app list, otherwise footer button index
+
+    def toggle(app_id):
+        nonlocal message
+        message = ''
+        if app_id in selected:
+            selected.remove(app_id)
+        else:
+            selected.append(app_id)
+
+    def put(y, x, text, attr=0):
+        height, width = screen.getmaxyx()
+        if 0 <= y < height and 0 <= x < width - 1:
+            try:
+                screen.addnstr(y, x, text, width - x - 1, attr)
+            except curses.error:
+                pass
+
+    while True:
+        height, width = screen.getmaxyx()
+        screen.erase()
+        if height < 14 or width < 28:
+            put(0, 0, tr('Resize the terminal to show the menu. Esc: exit.'))
+            screen.refresh()
+            if screen.getch() == 27:
+                return 'cancel'
+            continue
+        preview = {app_id: assigned.get(app_id) for app_id in selected}
+        # Only fixed assignments are listed; pending toggles are reflected immediately.
+        overview = startup_overview(preview, apps, width=max(25, width-2),
+                                   max_lines=max(1, min(5, height-12))).splitlines()[:-2]
+        button_texts = [f' [ {title} ] ' for _, title in actions]
+        button_rows = 1 if sum(map(len, button_texts)) < width else len(button_texts)
+        controls = textwrap.wrap(tr('X / Space: toggle   Tab: buttons   S: Save   E: Save and exit   W: Workspaces'),
+                                 width=max(25,width-2))
+        controls += [tr('Esc: discard unsaved changes')]
+        controls = controls[:3]
+        footer_y = height - len(controls) - button_rows - 2
+        # Keep a scrollable list even in a short terminal. Overview is optional.
+        overview = overview[:max(1, footer_y-4)]
+        for row, line in enumerate(overview):
+            put(row, 1, line, curses.A_BOLD if row == 0 else 0)
+        list_y = len(overview)+1
+        list_height = max(1, footer_y-list_y-1)
+        if cursor < top:
+            top = cursor
+        if cursor >= top + list_height:
+            top = cursor - list_height + 1
+        top = min(top, max(0,len(apps)-list_height))
+        for row in range(min(list_height,len(apps)-top)):
+            app = apps[top+row]
+            checked = '[x]' if app['id'] in selected else '[ ]'
+            # The fixed workspace is hidden as soon as the app is deselected.
+            label = startup_app_label(app, preview)
+            put(list_y+row, 1, f'{checked} {label}',
+                curses.A_REVERSE if focus < 0 and cursor == top+row else 0)
+        changed = list(saved) != selected or any(saved.get(a) != assigned.get(a) for a in selected) or any(a not in assigned for a in selected)
+        status = tr('Selected: {count}', count=len(selected))
+        if changed:
+            status += ' · ' + tr('Unsaved changes')
+        if message:
+            status += ' · ' + message
+        put(footer_y-1, 1, status, curses.A_BOLD)
+        regions = []
+        x = 1
+        for index, label in enumerate(button_texts):
+            y = footer_y + (index if button_rows > 1 else 0)
+            start = 1 if button_rows > 1 else x
+            put(y,start,label,curses.A_BOLD | (curses.A_REVERSE if focus == index else 0))
+            regions.append((y,start,min(width-1,start+len(label)),index))
+            x += len(label)
+        for i,line in enumerate(controls):
+            put(footer_y+button_rows+i,1,line)
+        screen.refresh()
+        key = screen.getch()
+        ui.update(cursor=cursor, top=top)
+        if key in (27,):
+            return 'cancel'
+        if key in (ord('s'),ord('S')):
+            return 'save'
+        if key in (ord('e'),ord('E')):
+            return 'exit'
+        if key in (ord('w'),ord('W')):
+            return 'review'
+        if key == 9:
+            focus = (focus+2) % (len(actions)+1)-1
+        elif key == curses.KEY_BTAB:
+            focus = focus-1 if focus >= 0 else len(actions)-1
+        elif key in (10,13,curses.KEY_ENTER):
+            return actions[focus][0] if focus >= 0 else 'review'
+        elif key in (ord('x'),ord('X'),32):
+            if focus >= 0:
+                return actions[focus][0]
+            toggle(apps[cursor]['id'])
+        elif key == curses.KEY_MOUSE:
+            try:
+                _, mx, my, _, state = curses.getmouse()
+            except curses.error:
+                continue
+            if state & (curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED):
+                hit = next((index for y,start,end,index in regions if y == my and start <= mx < end),None)
+                if hit is not None:
+                    return actions[hit][0]
+                if list_y <= my < list_y+list_height and top+my-list_y < len(apps):
+                    cursor = top+my-list_y
+                    focus = -1
+                    toggle(apps[cursor]['id'])
+            elif state & getattr(curses,'BUTTON4_PRESSED',0):
+                cursor = max(0,cursor-3); focus = -1
+            elif state & getattr(curses,'BUTTON5_PRESSED',0):
+                cursor = min(len(apps)-1,cursor+3); focus = -1
+        elif focus >= 0:
+            if key == curses.KEY_LEFT:
+                focus = (focus-1) % len(actions)
+            elif key == curses.KEY_RIGHT:
+                focus = (focus+1) % len(actions)
+            elif key == curses.KEY_UP:
+                focus = -1
+        elif key == curses.KEY_UP:
+            cursor = max(0,cursor-1)
+        elif key == curses.KEY_DOWN:
+            cursor = min(len(apps)-1,cursor+1)
+        elif key == curses.KEY_PPAGE:
+            cursor = max(0,cursor-list_height)
+        elif key == curses.KEY_NPAGE:
+            cursor = min(len(apps)-1,cursor+list_height)
+        elif key == curses.KEY_HOME:
+            cursor = 0
+        elif key == curses.KEY_END:
+            cursor = len(apps)-1
+        ui.update(cursor=cursor, top=top)
+
+
+def _prepare_entries(selected, assigned, available):
+    """Ask for new app placements only; this never writes saved preferences."""
+    result = []
+    for app_id in selected:
+        if app_id in assigned:
+            result.append((app_id, assigned[app_id]))
+        else:
+            ok, workspace = _prompt_workspace(available[app_id], None, available)
+            if not ok:
+                return None
+            result.append((app_id, workspace))
+    return result
+
+
+def direct_choose_apps():
+    if not shutil.which('gum'):
+        return choose_apps()
+    apps = desktop_files()
+    if not apps:
+        print(tr('No launchable .desktop applications were found.'))
+        return 1
+    available = {app['id']: app for app in apps}
+    saved = dict(load_selected_entries())
+    selected = [a for a in saved if a in available]
+    assigned = dict(saved)
+    ui = {}
+    message = ''
+    while True:
+        action = curses.wrapper(_main_selector, apps, selected, assigned, saved, ui, message)
+        if action == 'cancel':
+            return 0
+        if action == 'review' and not selected:
+            message = tr('No startup apps selected yet.')
+            continue
+        if action in ('save','exit') and not selected and saved:
+            result = subprocess.run(['gum','choose','--header',
+                tr('No apps selected. Choose again, clear the list, or cancel.'),
+                tr('Choose apps again'),tr('Clear all startup apps'),CANCEL_CHOICE],
+                text=True,stdout=subprocess.PIPE)
+            if result.returncode or result.stdout.strip() != tr('Clear all startup apps'):
+                continue
+        entries = _prepare_entries(selected, assigned, available)
+        if entries is None:
+            continue
+        if action == 'review':
+            entries = review_workspaces(entries,available,return_to_main=True)
+            if entries is not None:
+                assigned = dict(entries)
+                message = tr('Workspace choices ready; save from the main menu.')
+            continue
+        if not _check_duplicate_classes(entries, available):
+            message = tr('Nothing saved; check the workspace choices.')
+            continue
+        try:
+            write_selected_entries(entries)
+        except (OSError,ValueError) as exc:
+            message = tr('Could not save selection: {error}',error=exc)
+            continue
+        saved = dict(entries)
+        assigned = dict(entries)
+        if action == 'exit':
+            print(tr('Saved {count} startup app(s).',count=len(entries)))
+            print(tr('They will launch next time you log in. Use omarchy-startup-apps to change this list.'))
+            return 0
+        message = tr('Changes saved.')
 
 
 def _lua_quote(value):
@@ -642,6 +883,11 @@ def main():
     init_language()
     if len(sys.argv)>1 and sys.argv[1]=='--language':
         return language_choice(sys.argv[2:])
+    if sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get('TERM') not in ('', 'dumb', None) and '--classic' not in sys.argv:
+        try:
+            return direct_choose_apps()
+        except curses.error:
+            print('Terminal controls unavailable; opening classic menu.', file=sys.stderr)
     return choose_apps()
 
 if __name__ == '__main__':
