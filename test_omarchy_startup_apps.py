@@ -147,11 +147,33 @@ class StartupAppsTests(unittest.TestCase):
         current = {'first': 3, 'second': None, 'missing': 5}
         overview = APP.startup_overview(current, apps)
         self.assertIn('Workspace 3: First', overview)
-        self.assertIn('No fixed workspace: Second', overview)
+        self.assertNotIn('Second', overview)
+        self.assertNotIn('Default workspace', overview)
         self.assertIn('Free for startup (1–10): 1, 2, 4, 5, 6, 7, 8, 9, 10', overview)
         self.assertEqual(APP.startup_app_label(apps[0], current), 'First  [first]  — Workspace 3')
-        self.assertEqual(APP.startup_app_label(apps[1], current), 'Second  [second]  — Default workspace')
+        self.assertEqual(APP.startup_app_label(apps[1], current), 'Second  [second]')
         self.assertIn('No startup apps selected yet.', APP.startup_overview({}, apps))
+        self.assertNotIn('No startup apps selected yet.', APP.startup_overview({'second': None}, apps))
+        self.assertEqual(APP._workspace_summary_label(apps[1], None, set()), 'Second')
+        self.assertEqual(APP.startup_app_label(apps[1], {}), 'Second  [second]')
+
+    def test_deselect_no_workspace_app_saves_only_remaining_entries(self):
+        self.config_dir.mkdir(parents=True)
+        self.selected_file.write_text('first\t3\nsecond\n', encoding='utf-8')
+        apps = self.make_apps()
+        def fake_run(args, **kwargs):
+            if '--no-limit' in args:
+                self.assertIn('Second  [second]', args)
+                self.assertNotIn('Second  [second]  — Default workspace', args)
+                return result(0, 'First  [first]  — Workspace 3\n')
+            self.assertNotIn('Second', args)
+            return result(0, APP.SAVE_CHOICE + '\n')
+        with mock.patch.object(APP, 'desktop_files', return_value=apps), \
+             mock.patch.object(APP.shutil, 'which', return_value='/usr/bin/gum'), \
+             mock.patch.object(APP.subprocess, 'run', side_effect=fake_run):
+            self.assertEqual(APP.choose_apps(), 0)
+        self.assertEqual(self.selected_file.read_text(encoding='utf-8'), 'first\t3\n')
+
 
     def test_selected_order_workspaces_and_existing_preference(self):
         self.config_dir.mkdir(parents=True)

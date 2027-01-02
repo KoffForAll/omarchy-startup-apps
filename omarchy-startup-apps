@@ -103,7 +103,7 @@ def language_choice(args):
 def init_language():
     global CURRENT_LANGUAGE, DEFAULT_WORKSPACE_LABEL, OTHER_WORKSPACE_LABEL, SAVE_CHOICE, CANCEL_CHOICE
     CURRENT_LANGUAGE = selected_language()
-    DEFAULT_WORKSPACE_LABEL = tr('Default (no override)')
+    DEFAULT_WORKSPACE_LABEL = tr('No fixed workspace')
     OTHER_WORKSPACE_LABEL = tr('Other (11-99)')
     SAVE_CHOICE = tr('Save and exit')
     CANCEL_CHOICE = tr('Cancel')
@@ -111,7 +111,7 @@ def init_language():
 
 MAX_APP_ID_LEN = 512
 MAX_CLASS_LEN = 512
-DEFAULT_WORKSPACE_LABEL = 'Default (no override)'
+DEFAULT_WORKSPACE_LABEL = 'No fixed workspace'
 OTHER_WORKSPACE_LABEL = 'Other (11-99)'
 CHROME_PWA_ID_RE = re.compile(r'^(?:chrome|chromium)-([A-Za-z0-9]{32})-(.+)$')
 APP_ID_ARG_RE = re.compile(r'(?:^|\s)--app-id(?:=|\s+)(?:"([^"]+)"|\'([^\']+)\'|([^\s]+))')
@@ -326,11 +326,10 @@ CANCEL_CHOICE = 'Cancel'
 
 
 def _workspace_summary_label(app, workspace, duplicate_names):
-    where = tr('Workspace {number}',number=workspace) if workspace is not None else tr('Default workspace')
     name = ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in app['name'])
     if name in duplicate_names:
         name += f" [{app['id']}]"
-    return f'{where}: {name}'
+    return f"{tr('Workspace {number}',number=workspace)}: {name}" if workspace is not None else name
 
 
 def review_workspaces(selected_entries, available):
@@ -377,17 +376,21 @@ def _plain_name(name):
 def startup_overview(current, apps, width=80, max_lines=8):
     """Show saved startup assignments, not current live workspace occupancy."""
     groups = {}
+    has_selected = False
     for app in apps:
         if app['id'] in current:
-            groups.setdefault(current[app['id']], []).append(_plain_name(app['name']))
+            has_selected = True
+            workspace = current[app['id']]
+            if workspace is not None:
+                groups.setdefault(workspace, []).append(_plain_name(app['name']))
     lines = []
-    for workspace in sorted(groups, key=lambda n: (n is None, n or 0)):
-        label = tr('Workspace {number}',number=workspace) if workspace is not None else tr('No fixed workspace')
+    for workspace in sorted(groups):
+        label = tr('Workspace {number}',number=workspace)
         lines.extend(textwrap.wrap(f'{label}: ' + ', '.join(groups[workspace]),
                                    width=max(25, width), subsequent_indent='  '))
     if len(lines) > max_lines:
         lines = lines[:max_lines] + [tr('More saved assignments shown in the app list.')]
-    if not groups:
+    if not has_selected:
         lines.append(tr('No startup apps selected yet.'))
     free = ', '.join(str(n) for n in range(1, 11) if n not in groups) or tr('none')
     return '\n'.join([tr('STARTUP WORKSPACES'), *lines,
@@ -397,9 +400,9 @@ def startup_overview(current, apps, width=80, max_lines=8):
 
 def startup_app_label(app, current):
     label = f"{_plain_name(app['name'])}  [{app['id']}]"
-    if app['id'] in current:
-        workspace = current[app['id']]
-        label += '  — ' + (tr('Workspace {number}',number=workspace) if workspace is not None else tr('Default workspace'))
+    workspace = current.get(app['id'])
+    if workspace is not None:
+        label += '  — ' + tr('Workspace {number}',number=workspace)
     return label
 
 def choose_apps():
